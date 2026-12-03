@@ -3,6 +3,9 @@
 Data Preparation
 ================
 
+For the eight-human MARS annotation challenge, see
+:ref:`mars-multiannotator` for fetching, round filtering, and timing conventions.
+
 LISBET currently supports several key point tracking formats, including DeepLabCut and SLEAP.
 However, to ensure proper data loading and analysis, your dataset must have a specific structure.
 
