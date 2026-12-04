@@ -4,7 +4,7 @@ import pooch
 from huggingface_hub import snapshot_download
 
 from lisbet.io import dump_records
-from lisbet.io.ext_sources import calms21, mabe22
+from lisbet.io.ext_sources import calms21, mabe22, mars
 
 
 def fetch_dataset(dataset_id, download_path):
@@ -22,6 +22,7 @@ def fetch_dataset(dataset_id, download_path):
         - "CalMS21_Task2": Annotation style transfer dataset
         - "CalMS21_Task3": New behavior classification dataset
         - "CalMS21_Unlabeled": Unlabeled mouse behavior videos
+        - "MARS_MultiAnnotator": Eight-human, two-round MARS annotations
         - "SampleData": Sample dataset for testing
         Additional datasets may be supported in future versions.
 
@@ -161,6 +162,9 @@ def fetch_dataset(dataset_id, download_path):
         # Store data in LISBET-compatible format
         data_path = Path(download_path) / "datasets" / "CalMS21" / "unlabeled_videos"
         dump_records(data_path, records)
+
+    elif dataset_id == "MARS_MultiAnnotator":
+        mars.fetch_multiannotator(download_path)
 
     elif dataset_id == "MABe22_MouseTriplets":
         # Get data from Caltech repo

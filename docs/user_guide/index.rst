@@ -7,6 +7,7 @@ User Guide
    :maxdepth: 2
 
    data_preparation
+   mars_multiannotator
    behavior_classification
    behavior_discovery
    dimensionality_reduction

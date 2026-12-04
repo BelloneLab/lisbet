@@ -16,6 +16,7 @@ def configure_fetch_dataset_parser(parser: argparse.ArgumentParser) -> None:
             "CalMS21_Task2",
             "CalMS21_Task3",
             "CalMS21_Unlabeled",
+            "MARS_MultiAnnotator",
             "MABe22_MouseTriplets",
             "SampleData",
         ),
