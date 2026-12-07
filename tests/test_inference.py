@@ -46,6 +46,20 @@ import lisbet.inference.embedding as embedding
 from lisbet.io import Record
 
 
+@pytest.mark.parametrize(
+    "keys", [("individuals", "keypoints"), ("individual", "keypoint")]
+)
+def test_feature_metadata_accepts_both_dimension_conventions(dummy_records, keys):
+    config = {
+        "input_features": {
+            keys[0]: ["mouse1", "mouse2"],
+            keys[1]: ["nose", "tail"],
+            "space": ["x", "y"],
+        }
+    }
+    common.check_feature_compatibility(config, dummy_records)
+
+
 @pytest.fixture
 def mock_device():
     """Mock device for testing."""
@@ -564,8 +578,8 @@ class TestInputFeatureCompatibility:
 
         # Create mock record with matching features
         mock_coords = {
-            "individuals": xr.DataArray(["mouse1", "mouse2"]),
-            "keypoints": xr.DataArray(["nose", "tail"]),
+            "individual": xr.DataArray(["mouse1", "mouse2"]),
+            "keypoint": xr.DataArray(["nose", "tail"]),
             "space": xr.DataArray(["x", "y"]),
         }
         mock_posetracks = MagicMock()
@@ -589,8 +603,8 @@ class TestInputFeatureCompatibility:
 
         # Create mock record with different features
         mock_coords = {
-            "individuals": xr.DataArray(["mouse1", "mouse2"]),
-            "keypoints": xr.DataArray(["nose", "tail"]),  # Different from config
+            "individual": xr.DataArray(["mouse1", "mouse2"]),
+            "keypoint": xr.DataArray(["nose", "tail"]),  # Different from config
             "space": xr.DataArray(["x", "y"]),
         }
         mock_posetracks = MagicMock()

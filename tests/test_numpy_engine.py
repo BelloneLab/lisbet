@@ -38,7 +38,7 @@ from lisbet.transforms_extra import (
 def _canonical_values(dataset):
     return (
         dataset["position"]
-        .transpose("time", "individuals", "keypoints", "space")
+        .transpose("time", "individual", "keypoint", "space")
         .values
     )
 
@@ -93,7 +93,7 @@ def _make_records(dtype=np.float32):
         posetracks = xr.Dataset(
             {
                 "position": (
-                    ("time", "space", "keypoints", "individuals"),
+                    ("time", "space", "keypoint", "individual"),
                     stored,
                 ),
                 "quality": (("time",), np.arange(n_frames, dtype=np.int16)),
@@ -101,8 +101,8 @@ def _make_records(dtype=np.float32):
             coords={
                 "time": np.arange(n_frames),
                 "space": ["x", "y"],
-                "keypoints": ["nose", "ear", "tail"],
-                "individuals": ["mouse1", "mouse2"],
+                "keypoint": ["nose", "ear", "tail"],
+                "individual": ["mouse1", "mouse2"],
             },
             attrs={"record": rec_idx},
         )
@@ -487,7 +487,7 @@ def test_gaussian_jitter_matches_legacy_xarray_rng_layout():
     posetracks = xr.Dataset(
         {
             "position": (
-                ("time", "space", "keypoints", "individuals"),
+                ("time", "space", "keypoint", "individual"),
                 values,
             )
         }
@@ -515,7 +515,7 @@ def test_keypoint_ablation_matches_legacy_xarray_rng_layout():
     posetracks = xr.Dataset(
         {
             "position": (
-                ("time", "space", "keypoints", "individuals"),
+                ("time", "space", "keypoint", "individual"),
                 values,
             )
         }
@@ -550,7 +550,7 @@ def test_random_rotation_matches_legacy_xarray_implementation(dtype, n_space, mo
     posetracks = xr.Dataset(
         {
             "position": (
-                ("time", "space", "keypoints", "individuals"),
+                ("time", "space", "keypoint", "individual"),
                 values,
             ),
             "quality": (("time",), np.arange(5, dtype=np.int16)),
@@ -558,8 +558,8 @@ def test_random_rotation_matches_legacy_xarray_implementation(dtype, n_space, mo
         coords={
             "time": np.arange(5),
             "space": ["x", "y", "z"][:n_space],
-            "keypoints": ["nose", "ear", "tail"],
-            "individuals": ["mouse1", "mouse2"],
+            "keypoint": ["nose", "ear", "tail"],
+            "individual": ["mouse1", "mouse2"],
         },
         attrs={"record": "legacy-parity"},
     )
@@ -616,21 +616,21 @@ def test_random_rotation_matches_legacy_xarray_implementation(dtype, n_space, mo
         lambda: GaussianJitter(seed=3, sigma=0.05),
         lambda: KeypointAblation(seed=3, pB=0.4),
         lambda: RandomPermutation(
-            seed=3, coordinate="individuals", exclude_identity=True
+            seed=3, coordinate="individual", exclude_identity=True
         ),
         lambda: RandomPermutation(
-            seed=3, coordinate="keypoints", exclude_identity=True
+            seed=3, coordinate="keypoint", exclude_identity=True
         ),
         lambda: RandomPermutation(seed=3, coordinate="space", exclude_identity=True),
         lambda: RandomBlockPermutation(
             seed=3,
-            coordinate="individuals",
+            coordinate="individual",
             permute_fraction=0.5,
             exclude_identity=True,
         ),
         lambda: RandomBlockPermutation(
             seed=3,
-            coordinate="keypoints",
+            coordinate="keypoint",
             permute_fraction=0.5,
             exclude_identity=True,
         ),
@@ -661,8 +661,8 @@ def test_composed_augmentations_produce_equivalent_float32_tensors(records):
 
     def pipeline():
         return [
-            RandomPermutation(1, "individuals", exclude_identity=True),
-            RandomBlockPermutation(2, "individuals", 0.5, exclude_identity=True),
+            RandomPermutation(1, "individual", exclude_identity=True),
+            RandomBlockPermutation(2, "individual", 0.5, exclude_identity=True),
             GaussianJitter(3, 0.01),
             KeypointAblation(4, 0.2),
             RandomRotation(5, 30, "truncate"),

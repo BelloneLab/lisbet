@@ -46,7 +46,7 @@ class WindowDataset(Dataset):
             A function/transform to apply to the data (default is None).
         engine : {"xarray", "numpy"}, optional
             Window representation. NumPy windows use canonical shape ``(time,
-            individuals, keypoints, space)`` (default is ``"xarray"``).
+            individual, keypoint, space)`` (default is ``"xarray"``).
         """
         super().__init__()
 
@@ -135,7 +135,7 @@ class AnnotatedWindowDataset(Dataset):
             'multiclass').
         engine : {"xarray", "numpy"}, optional
             Window representation. NumPy windows use canonical shape ``(time,
-            individuals, keypoints, space)`` (default is ``"xarray"``).
+            individual, keypoint, space)`` (default is ``"xarray"``).
         """
         super().__init__()
 

@@ -16,12 +16,12 @@ def mock_records():
     # Create mock pose data
     positions = np.random.rand(20, 2, 3, 2) * 0.5 + 0.25  # 20 frames, 2 individuals
     posetracks = xr.Dataset(
-        {"position": (["time", "space", "keypoints", "individuals"], positions)},
+        {"position": (["time", "space", "keypoint", "individual"], positions)},
         coords={
             "time": np.arange(20),
             "space": ["x", "y"],
-            "keypoints": ["nose", "ear", "tail"],
-            "individuals": ["mouse1", "mouse2"],
+            "keypoint": ["nose", "ear", "tail"],
+            "individual": ["mouse1", "mouse2"],
         },
     )
 

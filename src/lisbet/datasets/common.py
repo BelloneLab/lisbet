@@ -40,7 +40,7 @@ class WindowSelector:
         engine : {"xarray", "numpy"}, optional
             Output engine. The default ``"xarray"`` returns an xarray Dataset with
             coordinates and data variables intact. ``"numpy"`` returns an owned,
-            writable array with shape ``(time, individuals, keypoints, space)``.
+            writable array with shape ``(time, individual, keypoint, space)``.
 
         Raises
         ------
@@ -51,7 +51,7 @@ class WindowSelector:
         # Validate input parameters
         if not records:
             raise ValueError("No records provided to the dataset.")
-        if any([rec.posetracks["individuals"].size < 2 for rec in records]):
+        if any([rec.posetracks["individual"].size < 2 for rec in records]):
             raise ValueError("LISBET requires at least 2 individuals in each record.")
         if engine not in ("xarray", "numpy"):
             raise ValueError(
@@ -85,7 +85,7 @@ class WindowSelector:
         if self.engine == "numpy":
             self._position_arrays = tuple(
                 rec.posetracks["position"]
-                .transpose("time", "individuals", "keypoints", "space")
+                .transpose("time", "individual", "keypoint", "space")
                 .values
                 for rec in self.records
             )
@@ -134,7 +134,7 @@ class WindowSelector:
         -------
         x : xarray.Dataset or numpy.ndarray
             The selected and interpolated window. NumPy output has shape ``(time,
-            individuals, keypoints, space)``.
+            individual, keypoint, space)``.
 
         Notes
         -----
@@ -331,7 +331,7 @@ class AnnotatedWindowSelector(WindowSelector):
         -------
         x : xarray.Dataset or numpy.ndarray
             The selected and interpolated window. NumPy output has shape ``(time,
-            individuals, keypoints, space)``.
+            individual, keypoint, space)``.
         y : numpy.ndarray
             The annotation target(s) for the selected window, format depends on
             annot_format.

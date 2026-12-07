@@ -61,12 +61,12 @@ def mock_records():
     # Record 0: 100 frames, 2 individuals, 3 keypoints
     positions = np.random.rand(100, 2, 3, 2) * 0.5 + 0.25  # Values in [0.25, 0.75]
     posetracks = xr.Dataset(
-        {"position": (["time", "space", "keypoints", "individuals"], positions)},
+        {"position": (["time", "space", "keypoint", "individual"], positions)},
         coords={
             "time": np.arange(100),
             "space": ["x", "y"],
-            "keypoints": ["nose", "ear", "tail"],
-            "individuals": ["mouse1", "mouse2"],
+            "keypoint": ["nose", "ear", "tail"],
+            "individual": ["mouse1", "mouse2"],
         },
     )
 
@@ -90,12 +90,12 @@ def mock_records():
     # Record 1: 50 frames, different pattern
     positions = np.random.rand(50, 2, 3, 2) * 0.5 + 0.25
     posetracks = xr.Dataset(
-        {"position": (["time", "space", "keypoints", "individuals"], positions)},
+        {"position": (["time", "space", "keypoint", "individual"], positions)},
         coords={
             "time": np.arange(50),
             "space": ["x", "y"],
-            "keypoints": ["nose", "ear", "tail"],
-            "individuals": ["mouse1", "mouse2"],
+            "keypoint": ["nose", "ear", "tail"],
+            "individual": ["mouse1", "mouse2"],
         },
     )
 
@@ -147,8 +147,8 @@ class TestWindowDataset:
 
         assert window.sizes["time"] == 5
         assert window.sizes["space"] == 2
-        assert window.sizes["keypoints"] == 3
-        assert window.sizes["individuals"] == 2
+        assert window.sizes["keypoint"] == 3
+        assert window.sizes["individual"] == 2
 
         # Time coordinates should be relative (0, 1, 2, 3, 4)
         np.testing.assert_array_equal(window.coords["time"].values, [0, 1, 2, 3, 4])
@@ -346,7 +346,7 @@ class TestGroupConsistencyDataset:
 
                 # Should have 2 individuals (split at 1 means first individual from
                 # orig, rest from swap)
-                assert x.sizes["individuals"] == 2
+                assert x.sizes["individual"] == 2
                 assert y == 1
 
 
@@ -633,8 +633,8 @@ class TestDatasetIntegration:
             # All should have proper dimensions
             assert "time" in x.dims
             assert "space" in x.dims
-            assert "keypoints" in x.dims
-            assert "individuals" in x.dims
+            assert "keypoint" in x.dims
+            assert "individual" in x.dims
 
             # Label should be numeric
             assert isinstance(y, np.ndarray)
@@ -649,8 +649,8 @@ class TestDatasetIntegration:
         assert "position" in x.data_vars
         assert "time" in x.dims
         assert "space" in x.dims
-        assert "keypoints" in x.dims
-        assert "individuals" in x.dims
+        assert "keypoint" in x.dims
+        assert "individual" in x.dims
 
 
 class TestDebugInformation:
@@ -778,7 +778,7 @@ class TestDebugInformation:
             assert (
                 0
                 <= swap_coords[2]
-                <= mock_records[orig_coords[0]].posetracks.sizes["individuals"]
+                <= mock_records[orig_coords[0]].posetracks.sizes["individual"]
             )
 
             # Label consistency: if same record and split_idx=0, should be consistent
@@ -795,12 +795,12 @@ class TestEdgeCasesAndBoundaryConditions:
         # Create a record with only 1 individual
         positions = np.random.rand(50, 2, 3, 1)  # Only 1 individual
         posetracks = xr.Dataset(
-            {"position": (["time", "space", "keypoints", "individuals"], positions)},
+            {"position": (["time", "space", "keypoint", "individual"], positions)},
             coords={
                 "time": np.arange(50),
                 "space": ["x", "y"],
-                "keypoints": ["nose", "ear", "tail"],
-                "individuals": ["mouse1"],  # Only one individual
+                "keypoint": ["nose", "ear", "tail"],
+                "individual": ["mouse1"],  # Only one individual
             },
         )
         record = Record(id="single_mouse", posetracks=posetracks, annotations=None)
@@ -912,12 +912,12 @@ class TestEdgeCasesAndBoundaryConditions:
         # Create records without annotations
         positions = np.random.rand(20, 2, 3, 2)
         posetracks = xr.Dataset(
-            {"position": (["time", "space", "keypoints", "individuals"], positions)},
+            {"position": (["time", "space", "keypoint", "individual"], positions)},
             coords={
                 "time": np.arange(20),
                 "space": ["x", "y"],
-                "keypoints": ["nose", "ear", "tail"],
-                "individuals": ["mouse1", "mouse2"],
+                "keypoint": ["nose", "ear", "tail"],
+                "individual": ["mouse1", "mouse2"],
             },
         )
         record = Record(id="no_annotations", posetracks=posetracks, annotations=None)
@@ -982,5 +982,5 @@ class TestEdgeCasesAndBoundaryConditions:
         # All samples should have consistent structure
         for sizes, y_shape in samples:
             assert sizes["time"] == 5
-            assert sizes["individuals"] == 2
+            assert sizes["individual"] == 2
             assert len(y_shape) >= 0  # y can be scalar or array

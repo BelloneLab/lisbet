@@ -118,11 +118,11 @@ def test_load_task2_preserves_movement_and_annotation_metadata(tmp_path):
     record = train_records[0]
     raw_record = next(iter(raw_by_split["train"]["annotator-id_1"].values()))
 
-    assert record.posetracks.coords["individuals"].values.tolist() == [
+    assert record.posetracks.coords["individual"].values.tolist() == [
         "resident",
         "intruder",
     ]
-    assert record.posetracks.coords["keypoints"].values.tolist() == [
+    assert record.posetracks.coords["keypoint"].values.tolist() == [
         "nose",
         "left_ear",
         "right_ear",
@@ -137,13 +137,13 @@ def test_load_task2_preserves_movement_and_annotation_metadata(tmp_path):
 
     np.testing.assert_array_equal(
         record.posetracks["position"]
-        .transpose("time", "individuals", "space", "keypoints")
+        .transpose("time", "individual", "space", "keypoint")
         .values,
         raw_record["keypoints"],
     )
     np.testing.assert_allclose(
         record.posetracks["confidence"]
-        .transpose("time", "individuals", "keypoints")
+        .transpose("time", "individual", "keypoint")
         .values,
         raw_record["scores"],
     )

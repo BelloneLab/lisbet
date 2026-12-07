@@ -11,7 +11,7 @@ Python container support
 
 The pose augmentations automatically accept either an ``xarray.Dataset`` or a NumPy
 pose array; there is no transform-specific engine option. NumPy input must use the
-canonical shape ``(time, individuals, keypoints, space)``, and each augmentation
+canonical shape ``(time, individual, keypoint, space)``, and each augmentation
 returns the same container type that it received. For xarray input, coordinate labels
 are preserved (or permuted together with their data for a full coordinate
 permutation). ``PoseToTensor`` accepts both representations and produces a float32

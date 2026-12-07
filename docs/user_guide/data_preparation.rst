@@ -82,7 +82,7 @@ choices. Before any user-supplied transform is applied, the representations are:
 
 ``numpy``
     Samples are writable, independent ``numpy.ndarray`` objects containing only the
-    ``position`` values. Their canonical shape is ``(time, individuals, keypoints,
+    ``position`` values. Their canonical shape is ``(time, individual, keypoint,
     space)``. Coordinate labels, additional xarray data variables, and debugging
     attributes are not available on this representation.
 
@@ -187,3 +187,19 @@ If ``annot_format`` is not provided, LISBET uses:
     annot_format = movement
 
 This ensures backward compatibility with existing LISBET datasets and workflows.
+
+Pose dimension names
+--------------------
+
+LISBET uses the singular xarray pose dimensions ``individual`` and ``keypoint``,
+as in movement 0.17 and later. Existing NetCDF pose datasets with
+``individuals`` and ``keypoints`` are normalized on load; no modification of
+existing files is required. New LISBET pose exports use the singular names.
+Movement 0.17 and later require Python 3.12 or higher. Older supported Python
+versions can continue to use compatible movement releases.
+
+Existing model configurations retain their ``input_features.individuals`` and
+``input_features.keypoints`` keys and their original feature order. The CLI
+``--select_coords`` and ``--rename_coords`` syntax is unchanged. The dimensions
+``time``, ``space``, and the annotation dimensions ``behaviors`` and
+``annotators`` are unchanged.
