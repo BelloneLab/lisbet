@@ -570,6 +570,17 @@ def export_embedder(model_path, weights_path, output_path=Path(".")):
     dump_weights(embedding_model, output_path, model_id, weights_path.name)
 
 
+def _netcdf_safe_attrs(dataset):
+    """Omit unspecified metadata that NetCDF cannot represent."""
+    clean = dataset.copy(deep=False)
+    clean.attrs = {key: value for key, value in dataset.attrs.items() if value is not None}
+    for name in clean.variables:
+        clean[name].attrs = {
+            key: value for key, value in dataset[name].attrs.items() if value is not None
+        }
+    return clean
+
+
 def dump_records(data_path, records):
     """
     Dump a list of records to a file.
@@ -590,11 +601,15 @@ def dump_records(data_path, records):
         rec_path.mkdir(parents=True, exist_ok=True)
 
         # Save posetracks
-        rec.posetracks.to_netcdf(rec_path / "tracking.nc", engine="scipy")
+        _netcdf_safe_attrs(rec.posetracks).to_netcdf(
+            rec_path / "tracking.nc", engine="scipy"
+        )
 
         # Save annotations
         if rec.annotations is not None:
-            rec.annotations.to_netcdf(rec_path / "annotations.nc", engine="scipy")
+            _netcdf_safe_attrs(rec.annotations).to_netcdf(
+                rec_path / "annotations.nc", engine="scipy"
+            )
 
 
 def dump_annotations(results, output_path):

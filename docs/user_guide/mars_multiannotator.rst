@@ -100,6 +100,45 @@ The source spelling ``sniff`` is retained, as is the distinct behavior
 labels, training policy, or train/test split. Analyses must account for multiple
 active behaviors and the selected human and round explicitly.
 
+Correspondence with CalMS21 Task 1
+------------------------------------------
+
+The MARS recordings correspond to ten clips in the published CalMS21 Task 1
+test set. CalMS21 crops the original pose sequences: its first frame is not
+the first frame of the MARS recording. The following mapping was verified by
+comparing every pose coordinate in each CalMS21 clip against the corresponding
+published MARS pose JSON (all coordinates matched exactly).
+
+================= ========================= ============ ==============
+MARS recording    CalMS21 test mouse         Start index  CalMS21 frames
+================= ========================= ============ ==============
+Mouse01           mouse079                   301          17483
+Mouse02           mouse071                   321          23810
+Mouse03           mouse077                   321          18907
+Mouse04           mouse080                   308          6179
+Mouse05           mouse075                   321          18015
+Mouse06           mouse078                   321          19473
+Mouse07           mouse072                   321          18164
+Mouse08           mouse074                   321          18825
+Mouse09           mouse076                   328          19710
+Mouse10           mouse073                   321          19156
+================= ========================= ============ ==============
+
+Start indices are zero-based in the full MARS record. To compare an existing
+CalMS21 prediction sequence or label raster with MARS, select the corresponding
+frame interval ``[start:start + CalMS21 frames]``, then verify the pose
+correspondence. No crop is needed when predictions are generated directly on
+the full MARS poses. The same mapping applies to the repeat-round poses.
+The annotator IDs in the two datasets use different namespaces; establish
+annotator correspondence independently before interpreting annotator-specific
+agreement. Likewise, define the mapping from the five MARS behavior categories
+to the four CalMS21 Task 1 categories explicitly for the analysis.
+
+The full converted MARS dataset retains the extra frames and all source labels.
+
+Video-time alignment
+--------------------
+
 Both tracking and annotation datasets have integer, zero-based ``time`` frame
 coordinates and an auxiliary ``video_time(time)`` coordinate in elapsed seconds.
 ``fps=30`` is nominal metadata for existing LISBET tools. Alignment uses actual
@@ -115,6 +154,10 @@ For example, with timestamps ``[0.00, 0.03, 0.08, 0.10]``, the interval
 Intervals are intersected with video bounds, and wholly out-of-range intervals
 label no frames. Every clipped endpoint is logged and retained in metadata.
 Malformed intervals and missing annotators are rejected.
+
+NetCDF serialization omits unspecified metadata attributes whose value is
+``None`` (e.g. ``source_file`` in older movement releases). All valid metadata,
+tracking data and annotation values are preserved.
 
 Duration columns and annotation FPS/start/stop headers are ignored for alignment.
 Those headers are inconsistent in the source, including FPS values of 20 and 30,

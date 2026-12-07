@@ -261,17 +261,39 @@ def test_netcdf_roundtrip_is_lossless_and_round_human_selection_works(
 ):
     sources, timestamps, *_ = source_data
     records = mars.load_multiannotator(sources, sources, timestamps)
+    # movement 0.0.23 may emit None metadata, which NetCDF cannot encode.
+    # Explicitly exercise the compatibility case with every movement version.
+    records[0].posetracks.attrs["source_file"] = None
+    records[0].annotations.attrs["source_file"] = None
+    records[0].posetracks.time.attrs["optional_metadata"] = None
     output = tmp_path / "output"
     dump_records(output, records)
+    assert records[0].posetracks.attrs["source_file"] is None
+    assert records[0].annotations.attrs["source_file"] is None
+    assert records[0].posetracks.time.attrs["optional_metadata"] is None
     for record in records:
         with xr.open_dataset(
             output / record.id / "tracking.nc", engine="scipy"
         ) as pose:
-            xr.testing.assert_identical(pose, record.posetracks)
+            expected = record.posetracks.copy(deep=False)
+            expected.attrs = {
+                k: v for k, v in expected.attrs.items() if v is not None
+            }
+            expected.time.attrs = {
+                k: v for k, v in expected.time.attrs.items() if v is not None
+            }
+            xr.testing.assert_identical(pose, expected)
         with xr.open_dataset(
             output / record.id / "annotations.nc", engine="scipy"
         ) as annotations:
-            xr.testing.assert_identical(annotations, record.annotations)
+            expected = record.annotations.copy(deep=False)
+            expected.attrs = {
+                k: v for k, v in expected.attrs.items() if v is not None
+            }
+            expected.time.attrs = {
+                k: v for k, v in expected.time.attrs.items() if v is not None
+            }
+            xr.testing.assert_identical(annotations, expected)
     reloaded = load_records("movement", output, data_filter="round2/")
     assert {r.id for r in reloaded} == {"round2/Mouse02", "round2/Mouse05"}
     for record in reloaded:
