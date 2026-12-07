@@ -312,13 +312,19 @@ def train(experiment_config: ExperimentConfig) -> torch.nn.Module:
 
     # Determine data shape from first record
     cdim = train_rec[experiment_config.task_ids_list[0]][0].posetracks.coords.sizes
-    feature_dim = cdim["individuals"] * cdim["keypoints"] * cdim["space"]
+    feature_dim = cdim["individual"] * cdim["keypoint"] * cdim["space"]
 
     # Determine input_features list for config consistency
     first_record = train_rec[experiment_config.task_ids_list[0]][0]
+    # Keep the public model metadata keys stable for existing checkpoints and
+    # older LISBET versions; these are not xarray dimension names.
     input_features = {
-        dim: first_record.posetracks.coords[dim].values.tolist()
-        for dim in ("individuals", "keypoints", "space")
+        key: first_record.posetracks.coords[dim].values.tolist()
+        for key, dim in (
+            ("individuals", "individual"),
+            ("keypoints", "keypoint"),
+            ("space", "space"),
+        )
     }
 
     if training_config.load_backbone_weights is not None:

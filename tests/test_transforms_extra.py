@@ -6,6 +6,7 @@ import xarray as xr
 from lisbet.transforms_extra import (
     GaussianJitter,
     KeypointAblation,
+    PoseToTensor,
     RandomBlockPermutation,
     RandomPermutation,
     RandomRotation,
@@ -23,12 +24,12 @@ def make_posetracks(n_individuals=2, n_time=10):
             arr[t, 1, 0, i] = 2.0 + i + t * 10  # y
 
     ds = xr.Dataset(
-        {"position": (("time", "space", "keypoints", "individuals"), arr)},
+        {"position": (("time", "space", "keypoint", "individual"), arr)},
         coords={
             "time": np.arange(n_time),
             "space": ["x", "y"],
-            "keypoints": ["nose"],
-            "individuals": [f"ind{i}" for i in range(n_individuals)],
+            "keypoint": ["nose"],
+            "individual": [f"ind{i}" for i in range(n_individuals)],
         },
     )
     return ds
@@ -37,7 +38,7 @@ def make_posetracks(n_individuals=2, n_time=10):
 def test_randompermutation_individuals(monkeypatch):
     """Test RandomPermutation on 'individuals' coordinate for the whole clip."""
     ds = make_posetracks(n_individuals=3, n_time=2)
-    permute = RandomPermutation(seed=123, coordinate="individuals")
+    permute = RandomPermutation(seed=123, coordinate="individual")
 
     # Monkeypatch torch.randperm to a known permutation
     monkeypatch.setattr(
@@ -47,8 +48,8 @@ def test_randompermutation_individuals(monkeypatch):
     ds_permuted = permute(ds.copy(deep=True))
 
     # Check that individuals are permuted in the new object's coordinates
-    orig_inds = list(ds.individuals.values)
-    permuted_inds = list(ds_permuted.individuals.values)
+    orig_inds = list(ds.individual.values)
+    permuted_inds = list(ds_permuted.individual.values)
     assert permuted_inds == ["ind2", "ind0", "ind1"]
     assert set(orig_inds) == set(permuted_inds)
 
@@ -110,7 +111,7 @@ def test_randomblockpermutation_basic(monkeypatch):
 
     # Permute 20% of the frames, so 4 frames.
     permute = RandomBlockPermutation(
-        seed=1, coordinate="individuals", permute_fraction=0.2
+        seed=1, coordinate="individual", permute_fraction=0.2
     )
 
     # Monkeypatch randperm to a known permutation (swap)
@@ -144,15 +145,15 @@ def test_randomblockpermutation_basic(monkeypatch):
 
     # In the permuted block, data for ind0 should be from original ind1, and vice-versa
     np.testing.assert_array_equal(
-        block_permuted.sel(individuals="ind0")["position"],
-        block_orig.sel(individuals="ind1")["position"],
+        block_permuted.sel(individual="ind0")["position"],
+        block_orig.sel(individual="ind1")["position"],
     )
     np.testing.assert_array_equal(
-        block_permuted.sel(individuals="ind1")["position"],
-        block_orig.sel(individuals="ind0")["position"],
+        block_permuted.sel(individual="ind1")["position"],
+        block_orig.sel(individual="ind0")["position"],
     )
     # The coordinates of the final dataset should be the same as original
-    assert list(ds_permuted.individuals.values) == list(ds.individuals.values)
+    assert list(ds_permuted.individual.values) == list(ds.individual.values)
 
 
 def test_randomblockpermutation_zero_block():
@@ -160,7 +161,7 @@ def test_randomblockpermutation_zero_block():
     ds = make_posetracks(n_time=4)
     # This will result in block_size = int(0.1 * 4) = 0
     permute = RandomBlockPermutation(
-        seed=1, coordinate="individuals", permute_fraction=0.1
+        seed=1, coordinate="individual", permute_fraction=0.1
     )
     ds_permuted = permute(ds.copy(deep=True))
     xr.testing.assert_equal(ds_permuted, ds)
@@ -175,14 +176,14 @@ def test_randompermutation_full_track(monkeypatch):
         torch, "randperm", lambda n, generator=None: torch.tensor([1, 0])
     )
 
-    permute_none = RandomPermutation(seed=123, coordinate="individuals")
+    permute_none = RandomPermutation(seed=123, coordinate="individual")
     ds_permuted_none = permute_none(ds.copy(deep=True))
 
     # Check that it's not equal to original
     assert not ds.equals(ds_permuted_none)
 
     # Check that coordinates are swapped
-    assert list(ds_permuted_none.individuals.values) == ["ind1", "ind0"]
+    assert list(ds_permuted_none.individual.values) == ["ind1", "ind0"]
 
     # Check that data follows the swapped coordinates
     # The data at position 0 should be from original position 1 (which was "ind1")
@@ -218,7 +219,7 @@ def test_randompermutation_does_not_modify_original():
     """Test that RandomPermutation does not modify the original dataset."""
     ds = make_posetracks()
     ds_original = ds.copy(deep=True)
-    permute = RandomPermutation(seed=0, coordinate="individuals")
+    permute = RandomPermutation(seed=0, coordinate="individual")
     _ = permute(ds)
     # Original ds should remain unchanged
     xr.testing.assert_equal(ds, ds_original)
@@ -229,7 +230,7 @@ def test_randomblockpermutation_does_not_modify_original():
     ds = make_posetracks()
     ds_original = ds.copy(deep=True)
     permute = RandomBlockPermutation(
-        seed=0, coordinate="individuals", permute_fraction=0.5
+        seed=0, coordinate="individual", permute_fraction=0.5
     )
     _ = permute(ds)
     # Original ds should remain unchanged
@@ -247,16 +248,16 @@ def test_randompermutation_keypoints(monkeypatch):
                 arr[t, 1, k, i] = 2.0 + k + i * 10 + t * 100  # y
 
     ds = xr.Dataset(
-        {"position": (("time", "space", "keypoints", "individuals"), arr)},
+        {"position": (("time", "space", "keypoint", "individual"), arr)},
         coords={
             "time": np.arange(5),
             "space": ["x", "y"],
-            "keypoints": ["nose", "ear", "tail"],
-            "individuals": ["ind0", "ind1"],
+            "keypoint": ["nose", "ear", "tail"],
+            "individual": ["ind0", "ind1"],
         },
     )
 
-    permute = RandomPermutation(seed=42, coordinate="keypoints")
+    permute = RandomPermutation(seed=42, coordinate="keypoint")
 
     # Monkeypatch to a known permutation
     monkeypatch.setattr(
@@ -266,7 +267,7 @@ def test_randompermutation_keypoints(monkeypatch):
     ds_permuted = permute(ds.copy(deep=True))
 
     # Check that keypoints are permuted
-    assert list(ds_permuted.keypoints.values) == ["tail", "nose", "ear"]
+    assert list(ds_permuted.keypoint.values) == ["tail", "nose", "ear"]
 
     # Check that data is permuted accordingly
     np.testing.assert_array_equal(
@@ -278,7 +279,7 @@ def test_randompermutation_keypoints(monkeypatch):
 def test_randompermutation_single_element():
     """Test RandomPermutation with only one element in the coordinate."""
     ds = make_posetracks(n_individuals=1, n_time=5)
-    permute = RandomPermutation(seed=123, coordinate="individuals")
+    permute = RandomPermutation(seed=123, coordinate="individual")
 
     ds_permuted = permute(ds.copy(deep=True))
 
@@ -290,8 +291,8 @@ def test_randompermutation_reproducibility():
     """Test that the same seed produces the same permutation."""
     ds = make_posetracks(n_individuals=3, n_time=10)
 
-    permute1 = RandomPermutation(seed=999, coordinate="individuals")
-    permute2 = RandomPermutation(seed=999, coordinate="individuals")
+    permute1 = RandomPermutation(seed=999, coordinate="individual")
+    permute2 = RandomPermutation(seed=999, coordinate="individual")
 
     ds_permuted1 = permute1(ds.copy(deep=True))
     ds_permuted2 = permute2(ds.copy(deep=True))
@@ -304,8 +305,8 @@ def test_randompermutation_different_seeds():
     """Test that different seeds produce different permutations (probabilistically)."""
     ds = make_posetracks(n_individuals=5, n_time=10)
 
-    permute1 = RandomPermutation(seed=111, coordinate="individuals")
-    permute2 = RandomPermutation(seed=222, coordinate="individuals")
+    permute1 = RandomPermutation(seed=111, coordinate="individual")
+    permute2 = RandomPermutation(seed=222, coordinate="individual")
 
     ds_permuted1 = permute1(ds.copy(deep=True))
     ds_permuted2 = permute2(ds.copy(deep=True))
@@ -321,7 +322,7 @@ def test_randomblockpermutation_at_start(monkeypatch):
     ds = make_posetracks(n_individuals=2, n_time=n_time)
 
     permute = RandomBlockPermutation(
-        seed=1, coordinate="individuals", permute_fraction=0.3
+        seed=1, coordinate="individual", permute_fraction=0.3
     )
 
     # Force the block to start at index 0
@@ -341,8 +342,8 @@ def test_randomblockpermutation_at_start(monkeypatch):
     block_permuted = ds_permuted.isel(time=slice(0, block_size))
 
     np.testing.assert_array_equal(
-        block_permuted.sel(individuals="ind0")["position"],
-        block_orig.sel(individuals="ind1")["position"],
+        block_permuted.sel(individual="ind0")["position"],
+        block_orig.sel(individual="ind1")["position"],
     )
 
     # Check that data after the block is unchanged
@@ -358,7 +359,7 @@ def test_randomblockpermutation_at_end(monkeypatch):
     ds = make_posetracks(n_individuals=2, n_time=n_time)
 
     permute = RandomBlockPermutation(
-        seed=1, coordinate="individuals", permute_fraction=0.25
+        seed=1, coordinate="individual", permute_fraction=0.25
     )
 
     block_size = int(0.25 * n_time)  # 5
@@ -386,8 +387,8 @@ def test_randomblockpermutation_at_end(monkeypatch):
     block_permuted = ds_permuted.isel(time=slice(start_idx, None))
 
     np.testing.assert_array_equal(
-        block_permuted.sel(individuals="ind0")["position"],
-        block_orig.sel(individuals="ind1")["position"],
+        block_permuted.sel(individual="ind0")["position"],
+        block_orig.sel(individual="ind1")["position"],
     )
 
 
@@ -401,12 +402,12 @@ def test_randompermutation_large_permutation(monkeypatch):
             arr[t, 1, 0, i] = 2.0 + i + t * 100
 
     ds = xr.Dataset(
-        {"position": (("time", "space", "keypoints", "individuals"), arr)},
+        {"position": (("time", "space", "keypoint", "individual"), arr)},
         coords={
             "time": np.arange(5),
             "space": ["x", "y"],
-            "keypoints": ["nose"],
-            "individuals": [f"ind{i}" for i in range(10)],
+            "keypoint": ["nose"],
+            "individual": [f"ind{i}" for i in range(10)],
         },
     )
 
@@ -414,12 +415,12 @@ def test_randompermutation_large_permutation(monkeypatch):
     perm = list(range(9, -1, -1))  # [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
     monkeypatch.setattr(torch, "randperm", lambda n, generator=None: torch.tensor(perm))
 
-    permute = RandomPermutation(seed=42, coordinate="individuals")
+    permute = RandomPermutation(seed=42, coordinate="individual")
     ds_permuted = permute(ds.copy(deep=True))
 
     # Check that coordinates are reversed
     expected_inds = [f"ind{i}" for i in range(9, -1, -1)]
-    assert list(ds_permuted.individuals.values) == expected_inds
+    assert list(ds_permuted.individual.values) == expected_inds
 
     # Check that first and last data are swapped
     np.testing.assert_array_equal(
@@ -497,12 +498,12 @@ def test_randompermutation_exclude_identity_guarantees_change():
     # Run multiple times to ensure we never get identity
     for seed in range(50):
         permute = RandomPermutation(
-            seed=seed, coordinate="individuals", exclude_identity=True
+            seed=seed, coordinate="individual", exclude_identity=True
         )
         ds_permuted = permute(ds.copy(deep=True))
 
         # With exclude_identity=True and n=2, we should always get a swap
-        assert list(ds_permuted.individuals.values) == ["ind1", "ind0"]
+        assert list(ds_permuted.individual.values) == ["ind1", "ind0"]
 
 
 def test_randompermutation_exclude_identity_space():
@@ -524,7 +525,7 @@ def test_randompermutation_exclude_identity_false_allows_identity(monkeypatch):
     """Test RandomPermutation with exclude_identity=False allows identity."""
     ds = make_posetracks(n_time=2)
     permute = RandomPermutation(
-        seed=42, coordinate="individuals", exclude_identity=False
+        seed=42, coordinate="individual", exclude_identity=False
     )
 
     # Monkeypatch to force identity permutation
@@ -550,7 +551,7 @@ def test_randomblockpermutation_exclude_identity_guarantees_change():
     for seed in range(50):
         permute = RandomBlockPermutation(
             seed=seed,
-            coordinate="individuals",
+            coordinate="individual",
             permute_fraction=0.3,
             exclude_identity=True,
         )
@@ -568,7 +569,7 @@ def test_randomblockpermutation_exclude_identity_n2(monkeypatch):
 
     permute = RandomBlockPermutation(
         seed=42,
-        coordinate="individuals",
+        coordinate="individual",
         permute_fraction=0.3,
         exclude_identity=True,
     )
@@ -589,12 +590,12 @@ def test_randomblockpermutation_exclude_identity_n2(monkeypatch):
     block_permuted = ds_permuted.isel(time=slice(start_idx, end_idx))
 
     np.testing.assert_array_equal(
-        block_permuted.sel(individuals="ind0")["position"],
-        block_orig.sel(individuals="ind1")["position"],
+        block_permuted.sel(individual="ind0")["position"],
+        block_orig.sel(individual="ind1")["position"],
     )
     np.testing.assert_array_equal(
-        block_permuted.sel(individuals="ind1")["position"],
-        block_orig.sel(individuals="ind0")["position"],
+        block_permuted.sel(individual="ind1")["position"],
+        block_orig.sel(individual="ind0")["position"],
     )
 
 
@@ -605,7 +606,7 @@ def test_randomblockpermutation_exclude_identity_false_allows_identity(monkeypat
 
     permute = RandomBlockPermutation(
         seed=42,
-        coordinate="individuals",
+        coordinate="individual",
         permute_fraction=0.3,
         exclude_identity=False,
     )
@@ -633,12 +634,12 @@ def test_gaussian_jitter_basic_mask_properties():
     rng = np.random.default_rng(1789)
     arr = rng.random((T, S, K, I), dtype=np.float32)
     ds = xr.Dataset(
-        {"position": (("time", "space", "keypoints", "individuals"), arr)},
+        {"position": (("time", "space", "keypoint", "individual"), arr)},
         coords={
             "time": np.arange(T),
             "space": ["x", "y"],
-            "keypoints": [f"kp{k}" for k in range(K)],
-            "individuals": [f"ind{i}" for i in range(I)],
+            "keypoint": [f"kp{k}" for k in range(K)],
+            "individual": [f"ind{i}" for i in range(I)],
         },
     )
     sigma = 0.2
@@ -663,12 +664,12 @@ def test_gaussian_jitter_determinism():
     rng = np.random.default_rng(1789)
     arr = rng.random((T, S, K, I)).astype(np.float32)
     ds = xr.Dataset(
-        {"position": (("time", "space", "keypoints", "individuals"), arr)},
+        {"position": (("time", "space", "keypoint", "individual"), arr)},
         coords={
             "time": np.arange(T),
             "space": ["x", "y"],
-            "keypoints": [f"kp{k}" for k in range(K)],
-            "individuals": [f"ind{i}" for i in range(I)],
+            "keypoint": [f"kp{k}" for k in range(K)],
+            "individual": [f"ind{i}" for i in range(I)],
         },
     )
     gj1 = GaussianJitter(seed=999, sigma=0.01)
@@ -684,12 +685,12 @@ def test_keypoint_ablation_basic():
     rng = np.random.default_rng(1789)
     arr = rng.random((T, S, K, I), dtype=np.float32)
     ds = xr.Dataset(
-        {"position": (("time", "space", "keypoints", "individuals"), arr)},
+        {"position": (("time", "space", "keypoint", "individual"), arr)},
         coords={
             "time": np.arange(T),
             "space": ["x", "y"],
-            "keypoints": [f"kp{k}" for k in range(K)],
-            "individuals": [f"ind{i}" for i in range(I)],
+            "keypoint": [f"kp{k}" for k in range(K)],
+            "individual": [f"ind{i}" for i in range(I)],
         },
     )
     pB = 0.1
@@ -728,12 +729,12 @@ def test_keypoint_ablation_determinism():
     rng = np.random.default_rng(1789)
     arr = rng.random((T, S, K, I)).astype(np.float32)
     ds = xr.Dataset(
-        {"position": (("time", "space", "keypoints", "individuals"), arr)},
+        {"position": (("time", "space", "keypoint", "individual"), arr)},
         coords={
             "time": np.arange(T),
             "space": ["x", "y"],
-            "keypoints": [f"kp{k}" for k in range(K)],
-            "individuals": [f"ind{i}" for i in range(I)],
+            "keypoint": [f"kp{k}" for k in range(K)],
+            "individual": [f"ind{i}" for i in range(I)],
         },
     )
     kp_abl1 = KeypointAblation(seed=999, pB=0.2)
@@ -753,12 +754,12 @@ def test_keypoint_ablation_no_change_when_p_zero():
     rng = np.random.default_rng(1789)
     arr = rng.random((T, S, K, I)).astype(np.float32)
     ds = xr.Dataset(
-        {"position": (("time", "space", "keypoints", "individuals"), arr)},
+        {"position": (("time", "space", "keypoint", "individual"), arr)},
         coords={
             "time": np.arange(T),
             "space": ["x", "y"],
-            "keypoints": [f"kp{k}" for k in range(K)],
-            "individuals": [f"ind{i}" for i in range(I)],
+            "keypoint": [f"kp{k}" for k in range(K)],
+            "individual": [f"ind{i}" for i in range(I)],
         },
     )
     kp_abl = KeypointAblation(seed=1, pB=0.0)
@@ -768,20 +769,46 @@ def test_keypoint_ablation_no_change_when_p_zero():
 
 def test_keypoint_ablation_missing_dimensions():
     """Test KeypointAblation raises error with missing dimensions."""
-    # Create dataset without 'individuals' dimension
+    # Create dataset without 'individual' dimension
     arr = np.zeros((10, 2, 3), dtype=np.float32)
     ds = xr.Dataset(
-        {"position": (("time", "space", "keypoints"), arr)},
+        {"position": (("time", "space", "keypoint"), arr)},
         coords={
             "time": np.arange(10),
             "space": ["x", "y"],
-            "keypoints": ["kp0", "kp1", "kp2"],
+            "keypoint": ["kp0", "kp1", "kp2"],
         },
     )
     kp_abl = KeypointAblation(seed=1, pB=0.1)
 
-    with pytest.raises(ValueError, match="Missing: {'individuals'}"):
+    with pytest.raises(ValueError, match="Missing: {'individual'}"):
         kp_abl(ds)
+
+
+@pytest.mark.parametrize("transform", [RandomPermutation, RandomBlockPermutation])
+def test_legacy_dimension_aliases_preserve_transform_semantics(transform):
+    singular = make_posetracks(n_individuals=3)
+    legacy_dims = {"individual": "individuals", "keypoint": "keypoints"}
+    legacy = singular.rename(legacy_dims)
+    old_result = transform(seed=42, coordinate="individuals")(legacy)
+    new_result = transform(seed=42, coordinate="individual")(singular)
+    alias_result = transform(seed=42, coordinate="individuals")(singular)
+    xr.testing.assert_identical(
+        old_result.rename({v: k for k, v in legacy_dims.items()}), new_result
+    )
+    xr.testing.assert_identical(alias_result, new_result)
+    torch.testing.assert_close(PoseToTensor()(old_result), PoseToTensor()(new_result))
+
+
+def test_legacy_pose_dimensions_preserve_numeric_augmentation():
+    singular = make_posetracks()
+    singular["position"] = singular.position / 100
+    legacy = singular.rename({"individual": "individuals", "keypoint": "keypoints"})
+    a = GaussianJitter(seed=1, sigma=0.01)(singular.copy(deep=True))
+    b = GaussianJitter(seed=1, sigma=0.01)(legacy.copy(deep=True))
+    xr.testing.assert_identical(
+        a, b.rename({"individuals": "individual", "keypoints": "keypoint"})
+    )
 
 
 def test_randomblockpermutation_uniform_frame_probability():
@@ -801,7 +828,7 @@ def test_randomblockpermutation_uniform_frame_probability():
         ds = make_posetracks(n_individuals=n_individuals, n_time=n_time)
         permute = RandomBlockPermutation(
             seed=seed,
-            coordinate="individuals",
+            coordinate="individual",
             permute_fraction=0.3,
             exclude_identity=True,  # Guarantee permutation happens
         )
@@ -864,7 +891,7 @@ def test_randomblockpermutation_boundary_clipping(monkeypatch):
     ds = make_posetracks(n_individuals=2, n_time=n_time)
 
     permute = RandomBlockPermutation(
-        seed=1, coordinate="individuals", permute_fraction=0.3
+        seed=1, coordinate="individual", permute_fraction=0.3
     )
 
     # Force a negative start index (-3), which should result in
@@ -886,8 +913,8 @@ def test_randomblockpermutation_boundary_clipping(monkeypatch):
     block_permuted = ds_permuted.isel(time=slice(0, actual_end))
 
     np.testing.assert_array_equal(
-        block_permuted.sel(individuals="ind0")["position"],
-        block_orig.sel(individuals="ind1")["position"],
+        block_permuted.sel(individual="ind0")["position"],
+        block_orig.sel(individual="ind1")["position"],
     )
 
     # Check that data after the clipped block is unchanged
@@ -905,12 +932,12 @@ def test_keypoint_ablation_all_space_dims_ablated(monkeypatch):
     rng = np.random.default_rng(1789)
     arr = rng.random((T, S, K, I)).astype(np.float32)
     ds = xr.Dataset(
-        {"position": (("time", "space", "keypoints", "individuals"), arr)},
+        {"position": (("time", "space", "keypoint", "individual"), arr)},
         coords={
             "time": np.arange(T),
             "space": ["x", "y", "z"],
-            "keypoints": ["kp0", "kp1"],
-            "individuals": ["ind0", "ind1"],
+            "keypoint": ["kp0", "kp1"],
+            "individual": ["ind0", "ind1"],
         },
     )
     kp_abl = KeypointAblation(seed=42, pB=0.2)
@@ -934,12 +961,12 @@ def _make_rotation_ds(n_space=2, n_time=20, n_keypoints=3, n_individuals=2, seed
     arr = rng.random((n_time, n_space, n_keypoints, n_individuals)).astype(np.float32)
     space_labels = ["x", "y", "z"][:n_space]
     ds = xr.Dataset(
-        {"position": (("time", "space", "keypoints", "individuals"), arr)},
+        {"position": (("time", "space", "keypoint", "individual"), arr)},
         coords={
             "time": np.arange(n_time),
             "space": space_labels,
-            "keypoints": [f"kp{k}" for k in range(n_keypoints)],
-            "individuals": [f"ind{i}" for i in range(n_individuals)],
+            "keypoint": [f"kp{k}" for k in range(n_keypoints)],
+            "individual": [f"ind{i}" for i in range(n_individuals)],
         },
     )
     return ds
@@ -1048,12 +1075,12 @@ def test_random_rotation_invalid_space_dim():
     """Space dimension sizes other than 2 or 3 should raise ValueError."""
     arr = np.random.default_rng(0).random((10, 4, 2, 1)).astype(np.float32)
     ds = xr.Dataset(
-        {"position": (("time", "space", "keypoints", "individuals"), arr)},
+        {"position": (("time", "space", "keypoint", "individual"), arr)},
         coords={
             "time": np.arange(10),
             "space": ["a", "b", "c", "d"],
-            "keypoints": ["kp0", "kp1"],
-            "individuals": ["ind0"],
+            "keypoint": ["kp0", "kp1"],
+            "individual": ["ind0"],
         },
     )
     rot = RandomRotation(seed=0, max_angle=10.0)

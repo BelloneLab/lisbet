@@ -57,7 +57,7 @@ class SocialBehaviorDataset(IterableDataset):
             random seed).
         engine : {"xarray", "numpy"}, optional
             Window representation (default is ``"xarray"``). NumPy windows have shape
-            ``(time, individuals, keypoints, space)``.
+            ``(time, individual, keypoint, space)``.
         """
         super().__init__()
 
@@ -157,7 +157,7 @@ class GroupConsistencyDataset(IterableDataset):
             random seed).
         engine : {"xarray", "numpy"}, optional
             Window representation (default is ``"xarray"``). NumPy windows have shape
-            ``(time, individuals, keypoints, space)``.
+            ``(time, individual, keypoint, space)``.
         """
         super().__init__()
 
@@ -210,23 +210,23 @@ class GroupConsistencyDataset(IterableDataset):
                 n_individuals = (
                     x_orig.shape[1]
                     if self.engine == "numpy"
-                    else x_orig.coords["individuals"].size
+                    else x_orig.coords["individual"].size
                 )
                 split_idx = torch.randint(
                     1, n_individuals, (1,), generator=self.g
                 ).item()
                 if self.engine == "numpy":
-                    # Canonical NumPy axis 1 corresponds to "individuals".
+                    # Canonical NumPy axis 1 corresponds to "individual".
                     x = np.concatenate(
                         [x_orig[:, :split_idx], x_swap[:, split_idx:]], axis=1
                     )
                 else:
                     x = xr.concat(
                         [
-                            x_orig.isel(individuals=slice(0, split_idx)),
-                            x_swap.isel(individuals=slice(split_idx, None)),
+                            x_orig.isel(individual=slice(0, split_idx)),
+                            x_swap.isel(individual=slice(split_idx, None)),
                         ],
-                        dim="individuals",
+                        dim="individual",
                         data_vars="all",
                     )
 
@@ -322,7 +322,7 @@ class TemporalOrderDataset(IterableDataset):
             random seed).
         engine : {"xarray", "numpy"}, optional
             Window representation (default is ``"xarray"``). NumPy windows have shape
-            ``(time, individuals, keypoints, space)``.
+            ``(time, individual, keypoint, space)``.
         """
         # Validate input parameters
         if method not in ("simple", "strict"):
@@ -458,7 +458,7 @@ class TemporalShiftDataset(IterableDataset):
     individual's data is taken from this window, while the second individual's data is
     taken from a window at the same location but shifted by a random delay (positive or
     negative) within the allowed range. The two individuals' data are then concatenated
-    along the 'individuals' dimension, forming a group window where one individual's
+    along the 'individual' dimension, forming a group window where one individual's
     trajectory is temporally shifted relative to the other.
 
     The task can be formulated as either: binary classification, predict whether the
@@ -519,7 +519,7 @@ class TemporalShiftDataset(IterableDataset):
             random seed).
         engine : {"xarray", "numpy"}, optional
             Window representation (default is ``"xarray"``). NumPy windows have shape
-            ``(time, individuals, keypoints, space)``.
+            ``(time, individual, keypoint, space)``.
         """
         # Validate input parameters
         if max_shift <= 0:
@@ -578,21 +578,21 @@ class TemporalShiftDataset(IterableDataset):
             n_individuals = (
                 x_orig.shape[1]
                 if self.engine == "numpy"
-                else x_orig.coords["individuals"].size
+                else x_orig.coords["individual"].size
             )
             split_idx = torch.randint(1, n_individuals, (1,), generator=self.g).item()
             if self.engine == "numpy":
-                # Canonical NumPy axis 1 corresponds to "individuals".
+                # Canonical NumPy axis 1 corresponds to "individual".
                 x = np.concatenate(
                     [x_orig[:, :split_idx], x_shft[:, split_idx:]], axis=1
                 )
             else:
                 x = xr.concat(
                     [
-                        x_orig.isel(individuals=slice(0, split_idx)),
-                        x_shft.isel(individuals=slice(split_idx, None)),
+                        x_orig.isel(individual=slice(0, split_idx)),
+                        x_shft.isel(individual=slice(split_idx, None)),
                     ],
-                    dim="individuals",
+                    dim="individual",
                     data_vars="all",
                 )
 
@@ -688,7 +688,7 @@ class TemporalWarpDataset(IterableDataset):
             random seed).
         engine : {"xarray", "numpy"}, optional
             Window representation (default is ``"xarray"``). NumPy windows have shape
-            ``(time, individuals, keypoints, space)``.
+            ``(time, individual, keypoint, space)``.
         """
         # Validate input parameters
         if not (0 <= max_warp < 100):

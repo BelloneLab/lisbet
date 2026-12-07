@@ -69,7 +69,7 @@ def _build_augmentation_transforms(data_augmentation, seed):
             # Build the transform based on augmentation name
             if aug_config.name == "all_perm_id":
                 transform = RandomPermutation(
-                    aug_seed, coordinate="individuals", exclude_identity=True
+                    aug_seed, coordinate="individual", exclude_identity=True
                 )
             elif aug_config.name == "all_perm_ax":
                 transform = RandomPermutation(
@@ -78,7 +78,7 @@ def _build_augmentation_transforms(data_augmentation, seed):
             elif aug_config.name == "blk_perm_id":
                 transform = RandomBlockPermutation(
                     aug_seed,
-                    coordinate="individuals",
+                    coordinate="individual",
                     permute_fraction=aug_config.frac,
                     exclude_identity=True,
                 )

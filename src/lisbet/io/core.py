@@ -18,8 +18,9 @@ from torchinfo import summary
 from tqdm.auto import tqdm
 
 from lisbet.config.schemas import ModelConfig
-from lisbet.modeling.factory import create_model_from_config
 from lisbet.io.annotation_formats import load_annotations as _load_annotations
+from lisbet.modeling.factory import create_model_from_config
+from lisbet.pose_dimensions import normalize_pose_dimensions
 
 
 @dataclass
@@ -40,6 +41,10 @@ class Record:
     id: str
     posetracks: xr.Dataset
     annotations: xr.Dataset | None = None
+
+    def __post_init__(self):
+        if isinstance(self.posetracks, xr.Dataset):
+            self.posetracks = normalize_pose_dimensions(self.posetracks)
 
 
 def _filter_kwargs(kwargs, handler):
@@ -89,7 +94,11 @@ def _load_posetracks(seq_path, data_format, data_scale, select_coords, rename_co
         # Find all files matching the regex and load them
         pattern, loader = data_readers[data_format]
         rx = re.compile(pattern)
-        dss = [loader(pth) for pth in seq_path.iterdir() if rx.search(pth.name)]
+        dss = [
+            normalize_pose_dimensions(loader(pth))
+            for pth in seq_path.iterdir()
+            if rx.search(pth.name)
+        ]
 
     else:
         raise ValueError(f"Unknown data format {data_format}")
@@ -101,8 +110,8 @@ def _load_posetracks(seq_path, data_format, data_scale, select_coords, rename_co
     # Merge all datasets into a single one
     # NOTE: There should be only one dataset per sequence, but we keep this for
     #       compatibility with multiple single-individual datasets
-    ds = xr.concat(dss, dim="individuals")
-    logging.debug("Individuals: %s", ds["individuals"].values)
+    ds = xr.concat(dss, dim="individual")
+    logging.debug("Individuals: %s", ds["individual"].values)
 
     # Replace nan values with 0.0 in the 'position' variable
     # NOTE: This is a workaround for the issue with NaN values in the 'position' during
@@ -131,7 +140,7 @@ def _load_posetracks(seq_path, data_format, data_scale, select_coords, rename_co
                 "e.g. 'ind1,ind2;x,y;nose,neck,tail'"
             )
         # Use a compact dict comprehension for selection
-        sel_keys = ["individuals", "space", "keypoints"]
+        sel_keys = ["individual", "space", "keypoint"]
         sel_dict = {
             key: [item.strip() for item in field.split(",") if item.strip()]
             for key, field in zip(sel_keys, fields, strict=True)
@@ -154,7 +163,7 @@ def _load_posetracks(seq_path, data_format, data_scale, select_coords, rename_co
                 "using '*' for no remapping at a level, e.g. "
                 "'mouse1:resident,mouse2:intruder;*;nose:snout,tail:tailbase'"
             )
-        rename_keys = ["individuals", "space", "keypoints"]
+        rename_keys = ["individual", "space", "keypoint"]
         remap_dict = {}
         for key, field in zip(rename_keys, fields, strict=True):
             if field.strip() != "*":
@@ -188,7 +197,7 @@ def _load_posetracks(seq_path, data_format, data_scale, select_coords, rename_co
 
     else:
         # Auto-scaling
-        reduce_dims = ("time", "keypoints", "individuals")
+        reduce_dims = ("time", "keypoint", "individual")
 
         pos = ds["position"]
         min_val = pos.min(dim=reduce_dims, skipna=True)
@@ -410,11 +419,11 @@ def load_records(
     if records:
         ref_coords = {
             dim: records[0].posetracks.coords[dim].values.tolist()
-            for dim in ("individuals", "keypoints", "space")
+            for dim in ("individual", "keypoint", "space")
         }
 
         for rec in records:
-            for dim in ("individuals", "keypoints", "space"):
+            for dim in ("individual", "keypoint", "space"):
                 ds_coords = rec.posetracks.coords[dim].values.tolist()
 
                 if ds_coords != ref_coords[dim]:
@@ -469,20 +478,20 @@ def load_multi_records(data_config):
         for dataset, datapath in datasources
     ]
 
-    # Sanity check: All posetracks must have the same 'individuals', 'keypoints', and
+    # Sanity check: All posetracks must have the same 'individual', 'keypoint', and
     #               'space' coordinates across datasets. As consistency within a dataset
     #               is already checked, we only need to check the first record of each
     #               dataset against the others.
     main_coords = [
         {
             dim: recs[0].posetracks.coords[dim].values.tolist()
-            for dim in ("individuals", "keypoints", "space")
+            for dim in ("individual", "keypoint", "space")
         }
         for recs in multi_records
     ]
     ref_coords = main_coords[0]
     for i, coords in enumerate(main_coords):
-        for dim in ("individuals", "keypoints", "space"):
+        for dim in ("individual", "keypoint", "space"):
             if coords[dim] != ref_coords[dim]:
                 raise ValueError(
                     "Inconsistent posetracks coordinates in loaded records, dataset "

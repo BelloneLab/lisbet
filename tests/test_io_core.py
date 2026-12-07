@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 import xarray as xr
 
-from lisbet.io import load_records
+from lisbet.io import Record, dump_records, load_records
 from lisbet.io.core import dump_annotations, dump_embeddings
 
 
@@ -95,6 +95,57 @@ def test_data_scaling_default(dummy_dataset):
         np.testing.assert_almost_equal(arr.max(), 1.0)
 
 
+def test_legacy_and_singular_tracking_files_can_be_combined(tmp_path):
+    """Both movement conventions can occur in one sequence."""
+    path = tmp_path / "exp"
+    path.mkdir()
+    values = np.arange(12, dtype=float).reshape(3, 2, 2, 1)
+    position_dims = ("time", "space", "keypoint", "individual")
+    source = xr.Dataset(
+        {"position": (position_dims, values)},
+        coords={
+            "time": [0, 1, 2],
+            "space": ["x", "y"],
+            "keypoint": ["nose", "tail"],
+            "individual": ["first"],
+        },
+    )
+    legacy = source.rename({"keypoint": "keypoints", "individual": "individuals"})
+    legacy.to_netcdf(path / "tracking_1.nc", engine="scipy")
+    singular = source.assign_coords(individual=["second"])
+    singular.to_netcdf(path / "tracking_2.nc", engine="scipy")
+    before = (path / "tracking_1.nc").read_bytes()
+    record = load_records("movement", tmp_path, data_scale="20x20")[0]
+    assert set(record.posetracks.dims) == set(position_dims)
+    assert set(record.posetracks.individual.values) == {"first", "second"}
+    for name in ("first", "second"):
+        np.testing.assert_allclose(
+            record.posetracks.position.sel(individual=name).values,
+            values[..., 0] / 20,
+        )
+    assert before == (path / "tracking_1.nc").read_bytes()
+
+
+def test_legacy_record_is_exported_with_singular_pose_dimensions(tmp_path):
+    values = np.arange(8).reshape(2, 2, 1, 2)
+    old = xr.Dataset(
+        {"position": (("time", "individuals", "keypoints", "space"), values)},
+        coords={
+            "time": [0, 1],
+            "individuals": ["a", "b"],
+            "keypoints": ["nose"],
+            "space": ["x", "y"],
+        },
+    )
+    record = Record(id="test", posetracks=old)
+    assert "individuals" in old.dims
+    assert "individual" in record.posetracks.dims
+    dump_records(tmp_path, [record])
+    with xr.open_dataset(tmp_path / "test" / "tracking.nc", engine="scipy") as saved:
+        assert saved.position.dims == ("time", "individual", "keypoint", "space")
+        np.testing.assert_array_equal(saved.position, values)
+
+
 def test_data_scaling_explicit_raises(dummy_dataset):
     """
     Test that explicit scaling raises ValueError if data is not in [0, 1].
@@ -174,9 +225,9 @@ def test_select_coords_selection(dummy_dataset):
         select_coords="mouse;x;nose",
     )
     ds = records[0].posetracks
-    assert list(ds["individuals"].values) == ["mouse"]
+    assert list(ds["individual"].values) == ["mouse"]
     assert list(ds["space"].values) == ["x"]
-    assert list(ds["keypoints"].values) == ["nose"]
+    assert list(ds["keypoint"].values) == ["nose"]
 
 
 def test_select_coords_wildcard(dummy_dataset):
@@ -189,9 +240,9 @@ def test_select_coords_wildcard(dummy_dataset):
         select_coords="*;*;*",
     )
     ds = records[0].posetracks
-    assert set(str(x) for x in ds["individuals"].values) == {"mouse"}
+    assert set(str(x) for x in ds["individual"].values) == {"mouse"}
     assert set(str(x) for x in ds["space"].values) == {"x", "y"}
-    assert set(str(x) for x in ds["keypoints"].values) == {"nose", "tail"}
+    assert set(str(x) for x in ds["keypoint"].values) == {"nose", "tail"}
 
 
 def test_rename_coords_basic(dummy_dataset):
@@ -205,9 +256,9 @@ def test_rename_coords_basic(dummy_dataset):
         rename_coords="mouse:rat;x:horizontal;nose:snout,tail:tailbase",
     )
     ds = records[0].posetracks
-    assert set(str(x) for x in ds["individuals"].values) == {"rat"}
+    assert set(str(x) for x in ds["individual"].values) == {"rat"}
     assert set(str(x) for x in ds["space"].values) == {"horizontal", "y"}
-    assert set(str(x) for x in ds["keypoints"].values) == {"snout", "tailbase"}
+    assert set(str(x) for x in ds["keypoint"].values) == {"snout", "tailbase"}
 
 
 def test_rename_coords_wildcard(dummy_dataset):
@@ -220,9 +271,9 @@ def test_rename_coords_wildcard(dummy_dataset):
         rename_coords="*;*;*",
     )
     ds = records[0].posetracks
-    assert set(ds["individuals"].values) == {"mouse"}
+    assert set(ds["individual"].values) == {"mouse"}
     assert set(ds["space"].values) == {"x", "y"}
-    assert set(ds["keypoints"].values) == {"nose", "tail"}
+    assert set(ds["keypoint"].values) == {"nose", "tail"}
 
 
 def test_rename_coords_invalid_format(dummy_dataset):

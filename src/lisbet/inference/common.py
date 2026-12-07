@@ -92,13 +92,17 @@ def check_feature_compatibility(config, records):
     dataset_coords = records[0].posetracks.coords
 
     # Extract dataset features
-    dataset_individuals = list(dataset_coords["individuals"].values)
-    dataset_keypoints = list(dataset_coords["keypoints"].values)
+    dataset_individuals = list(dataset_coords["individual"].values)
+    dataset_keypoints = list(dataset_coords["keypoint"].values)
     dataset_space = list(dataset_coords["space"].values)
 
     # Extract model features
-    model_individuals = list(model_features.get("individuals", []))
-    model_keypoints = list(model_features.get("keypoints", []))
+    model_individuals = list(
+        model_features.get("individuals", model_features.get("individual", []))
+    )
+    model_keypoints = list(
+        model_features.get("keypoints", model_features.get("keypoint", []))
+    )
     model_space = list(model_features.get("space", []))
 
     # Compare features

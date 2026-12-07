@@ -2,7 +2,7 @@
 
 This module provides data augmentation and preprocessing transforms for pose tracking
 datasets stored as xarray.Dataset objects or canonical NumPy arrays. NumPy pose arrays
-must have shape ``(time, individuals, keypoints, space)``. The transforms can be used
+must have shape ``(time, individual, keypoint, space)``. The transforms can be used
 in training pipelines to improve model robustness and generalization.
 
 Available Transforms
@@ -51,14 +51,14 @@ Usage Examples
 >>>
 >>> # Simple augmentation pipeline
 >>> transform = transforms.Compose([
-...     RandomPermutation(seed=42, coordinate='individuals'),
+...     RandomPermutation(seed=42, coordinate='individual'),
 ...     PoseToTensor(),
 ... ])
 >>>
 >>> # Apply with probability using torchvision.transforms.RandomApply
 >>> transform = transforms.Compose([
 ...     transforms.RandomApply([
-...         RandomPermutation(seed=42, coordinate='individuals')
+...         RandomPermutation(seed=42, coordinate='individual')
 ...     ], p=0.5),
 ...     PoseToTensor(),
 ... ])
@@ -67,7 +67,7 @@ Usage Examples
 >>> from lisbet.transforms_extra import RandomBlockPermutation
 >>> transform = transforms.Compose([
 ...     RandomBlockPermutation(
-...         seed=42, coordinate='individuals', permute_fraction=0.3
+...         seed=42, coordinate='individual', permute_fraction=0.3
 ...     ),
 ...     PoseToTensor(),
 ... ])
@@ -103,8 +103,9 @@ import torch
 import xarray as xr
 
 from lisbet.drawing import BodySpecs, body_specs_registry, color_to_bgr
+from lisbet.pose_dimensions import normalize_pose_dimensions, pose_dimension_name
 
-_CANONICAL_DIMS = ("time", "individuals", "keypoints", "space")
+_CANONICAL_DIMS = ("time", "individual", "keypoint", "space")
 _NUMPY_AXES = {dim: axis for axis, dim in enumerate(_CANONICAL_DIMS)}
 
 
@@ -114,14 +115,14 @@ def _canonical_position(posetracks):
         if posetracks.ndim != 4:
             raise ValueError(
                 "NumPy pose arrays must have shape "
-                "(time, individuals, keypoints, space)."
+                "(time, individual, keypoint, space)."
             )
         return posetracks
 
     if not isinstance(posetracks, xr.Dataset):
         raise TypeError("Pose transforms require an xarray Dataset or NumPy array.")
 
-    pos_var = posetracks["position"]
+    pos_var = normalize_pose_dimensions(posetracks)["position"]
     missing_dims = set(_CANONICAL_DIMS) - set(pos_var.dims)
     if missing_dims:
         raise ValueError(
@@ -137,7 +138,7 @@ def _restore_position(posetracks, position):
         return np.ascontiguousarray(position, dtype=posetracks.dtype)
 
     original_dims = posetracks["position"].dims
-    axes = tuple(_NUMPY_AXES[dim] for dim in original_dims)
+    axes = tuple(_NUMPY_AXES[pose_dimension_name(dim)] for dim in original_dims)
     posetracks["position"].values[...] = np.transpose(position, axes)
     return posetracks
 
@@ -276,7 +277,7 @@ class RandomPermutation:
 
     For an xarray dataset, both the coordinate labels and their associated data are
     reordered. For a NumPy array, ``coordinate`` identifies the corresponding axis in
-    the canonical ``(time, individuals, keypoints, space)`` layout; raw arrays have no
+    the canonical ``(time, individual, keypoint, space)`` layout; raw arrays have no
     coordinate labels to reorder.
 
     This augmentation can be used to increase invariance to coordinate order (e.g.,
@@ -287,7 +288,7 @@ class RandomPermutation:
     seed : int
         Random seed for reproducibility.
     coordinate : str
-        Name of the coordinate to permute (e.g., 'individuals', 'keypoints', 'space').
+        Name of the coordinate to permute (e.g., 'individual', 'keypoint', 'space').
         For NumPy input, this must name an axis in the canonical pose layout.
     exclude_identity : bool
         If True, the identity permutation (no change) is excluded. This guarantees
@@ -300,16 +301,16 @@ class RandomPermutation:
 
     Examples
     --------
-    >>> permute = RandomPermutation(seed=42, coordinate='individuals')
+    >>> permute = RandomPermutation(seed=42, coordinate='individual')
     >>> permuted_ds = permute(posetracks)
     >>> # Guarantee a permutation occurs
     >>> permute = RandomPermutation(seed=42, coordinate='space', exclude_identity=True)
     >>> permuted_ds = permute(posetracks)
     """
 
-    def __init__(self, seed, coordinate="individuals", exclude_identity=False):
+    def __init__(self, seed, coordinate="individual", exclude_identity=False):
         self.seed = seed
-        self.coordinate = coordinate
+        self.coordinate = pose_dimension_name(coordinate)
         self.exclude_identity = exclude_identity
         self.g = torch.Generator().manual_seed(seed)
 
@@ -322,7 +323,7 @@ class RandomPermutation:
         posetracks : xarray.Dataset or numpy.ndarray
             Pose tracks represented by an xarray dataset with a ``position`` variable,
             or by a NumPy array in canonical
-            ``(time, individuals, keypoints, space)`` order.
+            ``(time, individual, keypoint, space)`` order.
 
         Returns
         -------
@@ -337,7 +338,8 @@ class RandomPermutation:
             coordinate_axis = _NUMPY_AXES[self.coordinate]
             coordinate_size = posetracks.shape[coordinate_axis]
         elif isinstance(posetracks, xr.Dataset):
-            coordinate_size = posetracks.coords[self.coordinate].size
+            coordinate = pose_dimension_name(self.coordinate, posetracks)
+            coordinate_size = posetracks.coords[coordinate].size
         else:
             raise TypeError("Pose transforms require an xarray Dataset or NumPy array.")
 
@@ -349,7 +351,7 @@ class RandomPermutation:
 
         # For xarray, retain the public behavior of reordering coordinate labels and
         # every variable that uses the selected coordinate.
-        return posetracks.isel({self.coordinate: perm})
+        return posetracks.isel({coordinate: perm})
 
 
 class RandomBlockPermutation:
@@ -360,7 +362,7 @@ class RandomBlockPermutation:
     For an xarray dataset, coordinate labels remain fixed while the associated pose
     data are permuted inside the block. For a NumPy array, ``coordinate`` identifies
     the corresponding axis in the canonical
-    ``(time, individuals, keypoints, space)`` layout; raw arrays have no coordinate
+    ``(time, individual, keypoint, space)`` layout; raw arrays have no coordinate
     labels.
 
     This augmentation is useful to create identity swaps within a portion of the time
@@ -372,7 +374,7 @@ class RandomBlockPermutation:
     seed : int
         Random seed for reproducibility.
     coordinate : str
-        Name of the coordinate to permute (e.g., 'individuals', 'keypoints').
+        Name of the coordinate to permute (e.g., 'individual', 'keypoint').
         For NumPy input, this must name an axis in the canonical pose layout.
     permute_fraction : float
         Fraction of the time window to which the permutation is applied.
@@ -414,11 +416,11 @@ class RandomBlockPermutation:
 
     Examples
     --------
-    >>> permute = RandomBlockPermutation(seed=42, coordinate='individuals',
+    >>> permute = RandomBlockPermutation(seed=42, coordinate='individual',
     ...                                   permute_fraction=0.3)
     >>> permuted_ds = permute(posetracks)
     >>> # Guarantee a permutation occurs within the block
-    >>> permute = RandomBlockPermutation(seed=42, coordinate='individuals',
+    >>> permute = RandomBlockPermutation(seed=42, coordinate='individual',
     ...                                   permute_fraction=0.3, exclude_identity=True)
     >>> permuted_ds = permute(posetracks)
     """
@@ -426,12 +428,12 @@ class RandomBlockPermutation:
     def __init__(
         self,
         seed,
-        coordinate="individuals",
+        coordinate="individual",
         permute_fraction=0.5,
         exclude_identity=False,
     ):
         self.seed = seed
-        self.coordinate = coordinate
+        self.coordinate = pose_dimension_name(coordinate)
         if not 0 < permute_fraction <= 1:
             raise ValueError("permute_fraction must be a float in (0, 1].")
         self.permute_fraction = permute_fraction
@@ -447,7 +449,7 @@ class RandomBlockPermutation:
         posetracks : xarray.Dataset or numpy.ndarray
             Pose tracks represented by an xarray dataset with a ``position`` variable,
             or by a NumPy array in canonical
-            ``(time, individuals, keypoints, space)`` order.
+            ``(time, individual, keypoint, space)`` order.
 
         Returns
         -------
@@ -465,7 +467,8 @@ class RandomBlockPermutation:
     def _apply_xarray(self, posetracks):
         """Apply the legacy xarray implementation without changing its semantics."""
         # Get current coordinate values
-        coord_vals = list(posetracks.coords[self.coordinate].values)
+        coordinate = pose_dimension_name(self.coordinate, posetracks)
+        coord_vals = list(posetracks.coords[coordinate].values)
 
         # Generate a random permutation
         perm = _random_permutation(len(coord_vals), self.g, self.exclude_identity)
@@ -493,7 +496,7 @@ class RandomBlockPermutation:
         block_to_permute = posetracks.isel(time=slice(actual_start, actual_end))
 
         # Get the dimension index for the coordinate
-        coord_dim = list(posetracks["position"].dims).index(self.coordinate)
+        coord_dim = list(posetracks["position"].dims).index(coordinate)
 
         # Permute the data along the coordinate dimension
         permuted_data = np.take(
@@ -554,7 +557,7 @@ class RandomRotation:
     """Apply a random rotation to keypoint coordinates in normalized [0, 1] space.
 
     The input may be an xarray dataset or a NumPy array in canonical
-    ``(time, individuals, keypoints, space)`` order. The returned container type
+    ``(time, individual, keypoint, space)`` order. The returned container type
     matches the input.
 
     Samples a rotation angle uniformly from [-max_angle, +max_angle] and applies it
@@ -616,7 +619,7 @@ class RandomRotation:
         posetracks : xarray.Dataset or numpy.ndarray
             Pose tracks represented by an xarray dataset with a ``position`` variable,
             or by a NumPy array in canonical
-            ``(time, individuals, keypoints, space)`` order.
+            ``(time, individual, keypoint, space)`` order.
 
         Returns
         -------
@@ -674,7 +677,7 @@ class PoseToTensor:
     """
     Convert xarray or canonical NumPy pose data into a PyTorch tensor.
 
-    This transformation stacks the 'individuals', 'keypoints', and 'space' dimensions
+    This transformation stacks the 'individual', 'keypoint', and 'space' dimensions
     into a single 'features' dimension, resulting in a tensor of shape
     (time, features), where features = individuals * keypoints * space.
 
@@ -685,7 +688,7 @@ class PoseToTensor:
     Methods
     -------
     __call__(posetracks)
-        Stack the 'individuals', 'keypoints', and 'space' dimensions of the 'position'
+        Stack the 'individual', 'keypoint', and 'space' dimensions of the 'position'
         variable and return as a PyTorch tensor.
 
     Examples
@@ -697,14 +700,14 @@ class PoseToTensor:
 
     def __call__(self, posetracks):
         """
-        Stack the 'individuals', 'keypoints', and 'space' dimensions of the 'position'
+        Stack the 'individual', 'keypoint', and 'space' dimensions of the 'position'
         data and return them as a PyTorch tensor.
 
         Parameters
         ----------
         posetracks : xarray.Dataset or numpy.ndarray
             Pose tracks dataset, or a NumPy array with canonical shape
-            ``(time, individuals, keypoints, space)``.
+            ``(time, individual, keypoint, space)``.
 
         Returns
         -------
@@ -722,8 +725,8 @@ class PoseToTensor:
         if not isinstance(posetracks, xr.Dataset):
             raise TypeError("PoseToTensor requires an xarray Dataset or NumPy array.")
         return torch.from_numpy(
-            posetracks.stack(
-                features=("individuals", "keypoints", "space")
+            normalize_pose_dimensions(posetracks).stack(
+                features=("individual", "keypoint", "space")
             ).position.values.astype("float32")
         )
 
@@ -780,8 +783,8 @@ class PoseToVideo:
         ----------
         posetracks : xarray.Dataset
             The pose tracks dataset containing keypoints and individuals.
-            Must have a "position" variable with dimensions ("time", "individuals",
-            "keypoints", "space").
+            Must have a "position" variable with dimensions ("time", "individual",
+            "keypoint", "space").
         t_idx : int
             The time index of the frame to render.
 
@@ -790,15 +793,16 @@ class PoseToVideo:
         frame : numpy.ndarray
             The rendered frame as a (height, width, 3) uint8 RGB image.
         """
+        posetracks = normalize_pose_dimensions(posetracks)
         frame = np.full((self.height, self.width, 3), self.bg_color, dtype=np.uint8)
         pos = (
             posetracks["position"]
             .isel(time=t_idx)
-            .transpose("individuals", "keypoints", "space")
+            .transpose("individual", "keypoint", "space")
             .values
         )
-        keypoints = list(posetracks.keypoints.values)
-        individuals = list(posetracks.individuals.values)
+        keypoints = list(posetracks.keypoint.values)
+        individuals = list(posetracks.individual.values)
         for ind_idx, ind_name in enumerate(individuals):
             spec = self.body_specs.get(ind_name, body_specs_registry.get(ind_name))
             if spec is None:
